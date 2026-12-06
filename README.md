@@ -26,6 +26,8 @@
    ```json
    [{"username": "your_email@example.com", "password": "your_password"}, {"username": "another@example.com", "password": "pwd"}]
    ```
+   > 只有一个账号时，也可以不用 JSON，直接添加两个 Secret：`KATABUMP_USERNAME`（邮箱）和 `KATABUMP_PASSWORD`（密码）。两者都存在时优先使用。
+
 5. **(可选) 配置代理**:
    如果 GitHub Actions 的 IP 被屏蔽，或者你想使用特定的 IP 访问，可以添加名为 `HTTP_PROXY` 的 Secret。
    - **格式**:

@@ -213,6 +213,14 @@ async function launchChrome() {
 }
 
 function getUsers() {
+    // 单账号也可直接用两个 Secret: KATABUMP_USERNAME / KATABUMP_PASSWORD (无需拼 JSON，优先使用)
+    const envUser = (process.env.KATABUMP_USERNAME || '').trim();
+    const envPass = process.env.KATABUMP_PASSWORD || '';
+    if (envUser && envPass) {
+        if (envUser.length > 2) console.log(`::add-mask::${envUser}`);
+        if (envPass.length > 2) console.log(`::add-mask::${envPass}`);
+        return [{ username: envUser, password: envPass }];
+    }
     // 从环境变量读取 JSON 字符串
     // GitHub Actions Secret: USERS_JSON = [{"username":..., "password":...}]
     try {
