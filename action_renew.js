@@ -340,6 +340,7 @@ async function attemptTurnstileCdp(page) {
     await page.addInitScript(INJECTED_SCRIPT);
     console.log('注入脚本已添加。');
 
+    const failures = [];
     for (let i = 0; i < users.length; i++) {
         const user = users[i];
         console.log(`\n=== 正在处理用户 ${i + 1}/${users.length} ===`); // 隐去具体邮箱 logging
@@ -417,11 +418,12 @@ async function attemptTurnstileCdp(page) {
                     const errorMsg = page.getByText('Incorrect password or no account');
                     if (await errorMsg.isVisible({ timeout: 3000 })) {
                         console.error(`   >> ❌ 登录失败: 用户 ${user.username} 账号或密码错误`);
-                        const failShotPath = path.join(photoDir, `${safeUsername}.png`);
+                        const failShotPath = path.join(photoDir, `user_${i + 1}_login_fail.png`);
                         try { await page.screenshot({ path: failShotPath, fullPage: true }); } catch (e) { }
 
                         await sendTelegramMessage(`❌ *登录失败*\n用户: ${user.username}\n原因: 账号或密码错误`, failShotPath);
 
+                        failures.push(`用户 ${i + 1}: 账号或密码错误`);
                         continue;
                     }
                 } catch (e) { }
@@ -436,7 +438,16 @@ async function attemptTurnstileCdp(page) {
                 await page.waitForTimeout(1000);
                 await page.getByRole('link', { name: 'See' }).first().click();
             } catch (e) {
-                console.log('未找到 "See" 按钮。');
+                console.log('未找到 "See" 按钮 (可能登录未成功或没有服务器)。');
+                failures.push(`用户 ${i + 1}: 登录后未找到服务器 (See)`);
+                try {
+                    const fs = require('fs');
+                    const photoDir = path.join(process.cwd(), 'screenshots');
+                    if (!fs.existsSync(photoDir)) fs.mkdirSync(photoDir, { recursive: true });
+                    const shot = path.join(photoDir, `user_${i + 1}_no_server.png`);
+                    await page.screenshot({ path: shot, fullPage: true });
+                    await sendTelegramMessage(`❌ *续期失败*\n用户: ${user.username}\n原因: 登录后未找到服务器`, shot);
+                } catch (e) { }
                 continue;
             }
 
@@ -513,8 +524,7 @@ async function attemptTurnstileCdp(page) {
                                     const path = require('path');
                                     const photoDir = path.join(process.cwd(), 'screenshots');
                                     if (!fs.existsSync(photoDir)) fs.mkdirSync(photoDir, { recursive: true });
-                                    const safeUser = user.username.replace(/[^a-z0-9]/gi, '_');
-                                    const skipShotPath = path.join(photoDir, `${safeUser}_skip.png`);
+                                    const skipShotPath = path.join(photoDir, `user_${i + 1}_skip.png`);
                                     try { await page.screenshot({ path: skipShotPath, fullPage: true }); } catch (e) { }
 
                                     await sendTelegramMessage(`⏳ *暂无法续期 (跳过)*\n用户: ${user.username}\n原因: 还没到时间\n下次可用: ${dateStr}`, skipShotPath);
@@ -567,8 +577,7 @@ async function attemptTurnstileCdp(page) {
                             const path = require('path');
                             const photoDir = path.join(process.cwd(), 'screenshots');
                             if (!fs.existsSync(photoDir)) fs.mkdirSync(photoDir, { recursive: true });
-                            const safeUser = user.username.replace(/[^a-z0-9]/gi, '_');
-                            const successShotPath = path.join(photoDir, `${safeUser}_success.png`);
+                            const successShotPath = path.join(photoDir, `user_${i + 1}_success.png`);
                             try { await page.screenshot({ path: successShotPath, fullPage: true }); } catch (e) { }
 
                             await sendTelegramMessage(`✅ *续期成功*\n用户: ${user.username}\n状态: 服务器已成功续期！`, successShotPath);
@@ -589,11 +598,17 @@ async function attemptTurnstileCdp(page) {
 
                 } else {
                     console.log('未找到 Renew 按钮 (服务器可能已续期或页面加载错误)。');
+                    renewSuccess = true;
                     break;
                 }
             }
+            if (!renewSuccess) {
+                failures.push(`用户 ${i + 1}: 多次尝试后仍未续期成功`);
+                await sendTelegramMessage(`❌ *续期失败*\n用户: ${user.username}\n原因: 多次尝试后仍未成功`);
+            }
         } catch (err) {
             console.error(`Error processing user:`, err);
+            failures.push(`用户 ${i + 1}: 运行异常 ${err.message}`);
         }
 
         // Snapshot before handling next user
@@ -616,5 +631,9 @@ async function attemptTurnstileCdp(page) {
 
     console.log('完成。');
     await browser.close();
+    if (failures.length) {
+        console.error(`有 ${failures.length} 个账号未完成:\n` + failures.join('\n'));
+        process.exit(1);
+    }
     process.exit(0);
 })();
