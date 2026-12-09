@@ -49,11 +49,3 @@ jobs:
         name: screenshots
         path: screenshots/
         retention-days: 7
-
-  keepalive:
-    # 防止仓库 60 天无提交后 GitHub 自动停用定时任务 (通过 API 续期，不产生提交)
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - uses: gautamkrishnar/keepalive-workflow@v2
