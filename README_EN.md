@@ -42,8 +42,12 @@ This is the easiest way to set it up once and have it run automatically every da
 - **Screenshots**: Screenshots are automatically captured for each user (success or failure) and uploaded as artifacts.
   - Download the `screenshots` zip file from the **Artifacts** section of the workflow run summary.
   - Files are named `username.png`.
-5.  Save it. Then, go to the **Actions** tab and enable the workflow. It is scheduled to run automatically at **08:00 Beijing Time (00:00 UTC)**.
-6.  You can also manually click "Run workflow" to test it immediately.
+5.  Save it. Then, go to the **Actions** tab and enable the workflow. There is no fixed run time: the workflow checks hourly and only renews at the planned moment.
+    - After a successful renewal, the next run is set to a random time on the 4th day after the success day (Beijing time). Adjust with the `SUCCESS_DELAY_DAYS` env variable.
+    - If renewal is not available yet, it is scheduled at a random time on the date the page reports.
+    - On failure, it retries in 1-3 hours.
+    - The plan is stored in `next_run_at` (Unix timestamp) on the `renew-state` branch; the `README.md` there shows the readable time and reason.
+6.  You can also manually click "Run workflow" to run it immediately ("ignore schedule" is checked by default; uncheck it to only check the plan).
 
 > **Runner note**: The workflow uses `ubuntu-latest`, which is now Ubuntu 26.04. Its preinstalled Microsoft apt source returns 403 and breaks `apt-get update`, so the `Install Dependencies` step removes that source first. If `playwright install-deps` cannot install everything, it only prints a warning and the run continues. The script uses the image's bundled Google Chrome and installs Chrome only when it is missing.
 
@@ -123,4 +127,5 @@ The script will auto-launch Chrome (if needed), process each account, and save a
 *   `renew.js`: Main script for Windows local execution.
 *   `action_renew.js`: Dedicated script for GitHub Actions environment (Linux/Headless adapted).
 *   `.github/workflows/renew.yml`: Configuration file for GitHub Actions scheduled tasks.
+*   `schedule_next.js`: Computes the next run time from the renewal result.
 *   `login.json`: (Manually created) Stores account info for local runs.

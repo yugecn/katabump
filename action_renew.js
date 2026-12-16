@@ -9,6 +9,23 @@ const http = require('http');
 const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN;
 const TG_CHAT_ID = process.env.TG_CHAT_ID;
 
+// 记录本次运行结果，供 schedule_next.js 计算下次执行时间
+const runOutcomes = [];
+function writeRunResult(failures) {
+    let status = 'none';
+    let next = null;
+    if (failures && failures.length) status = 'fail';
+    else if (runOutcomes.some(o => o.status === 'success')) status = 'success';
+    else {
+        const ny = runOutcomes.find(o => o.status === 'not_yet');
+        if (ny) { status = 'not_yet'; next = ny.next; }
+    }
+    try {
+        require('fs').writeFileSync('renew_result.json', JSON.stringify({ status, next, at: new Date().toISOString() }));
+        console.log(`[结果] ${status}${next ? ' (下次可用: ' + next + ')' : ''}`);
+    } catch (e) { console.log('写入 renew_result.json 失败:', e.message); }
+}
+
 async function sendTelegramMessage(message, imagePath = null) {
     if (!TG_BOT_TOKEN || !TG_CHAT_ID) return;
 
@@ -526,6 +543,7 @@ async function attemptTurnstileCdp(page) {
                                     }
 
                                     console.log(`   >> ⏳ 暂无法续期。下次可用时间: ${dateStr}`);
+                                    runOutcomes.push({ status: 'not_yet', next: dateStr });
 
                                     // 截图证明
                                     const fs = require('fs');
@@ -579,6 +597,7 @@ async function attemptTurnstileCdp(page) {
                         await page.waitForTimeout(2000);
                         if (!await modal.isVisible()) {
                             console.log('   >> ✅ Modal closed. Renew successful!');
+                            runOutcomes.push({ status: 'success' });
 
                             // 截图成功状态
                             const fs = require('fs');
@@ -606,6 +625,7 @@ async function attemptTurnstileCdp(page) {
 
                 } else {
                     console.log('未找到 Renew 按钮 (服务器可能已续期或页面加载错误)。');
+                    runOutcomes.push({ status: 'none' });
                     renewSuccess = true;
                     break;
                 }
@@ -638,6 +658,7 @@ async function attemptTurnstileCdp(page) {
     }
 
     console.log('完成。');
+    writeRunResult(failures);
     await browser.close();
     if (failures.length) {
         console.error(`有 ${failures.length} 个账号未完成:\n` + failures.join('\n'));

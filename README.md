@@ -48,8 +48,12 @@
   - 你可以在 Workflow 运行详情页的 **Artifacts** 区域下载 `screenshots` 压缩包。
   - 每个账号对应一张截图（`username.png`），方便确认状态。
 
-5. 保存后，进入 **Actions** 页面，启用 Workflow。它会在**每天北京时间 08:00 (UTC 00:00)** 自动运行。
-6. 你也可以手动点击 "Run workflow" 立即测试。
+5. 保存后，进入 **Actions** 页面，启用 Workflow。执行时间不固定：Workflow 每小时检查一次，只在计划时刻真正续期。
+   - 续期成功后，下次定在成功当天（北京时间）后第 4 天的随机时刻（可用环境变量 `SUCCESS_DELAY_DAYS` 调整天数）。
+   - 还没到可续期时间时，按页面提示的日期安排在当天随机时刻。
+   - 续期失败时 1~3 小时后重试。
+   - 计划时间保存在 `renew-state` 分支的 `next_run_at` 文件（Unix 时间戳），同目录 `README.md` 里有可读的时间和原因。
+6. 你也可以手动点击 "Run workflow" 立即执行（默认勾选“忽略计划时间”，取消勾选则只检查计划）。
 
 > **运行环境说明**：Workflow 使用 `ubuntu-latest`，目前 GitHub 已切换到 Ubuntu 26.04。该镜像自带的微软 apt 源会返回 403，导致 `apt-get update` 失败，因此 `Install Dependencies` 步骤会先移除这个源再安装依赖。`playwright install-deps` 如果没有全部装上，只会提示警告，不会中断任务。脚本使用镜像自带的 Google Chrome，镜像里没有 Chrome 时才会自动安装。
 
@@ -138,4 +142,5 @@ node renew.js
 * `renew.js`: Windows 本地运行的主程序。
 * `action_renew.js`: 专门用于 GitHub Actions 环境的脚本（适配 Linux/Headless）。
 * `.github/workflows/renew.yml`: GitHub Actions 的定时任务配置文件。
+* `schedule_next.js`: 根据续期结果计算下次执行时间。
 * `login.json`: (需手动创建) 存放本地运行的账号信息。

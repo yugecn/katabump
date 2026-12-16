@@ -2,16 +2,48 @@ name: Katabump Auto Renew
 
 on:
   schedule:
-    # 每天 UTC 0点 (北京时间 8点) 运行
-    - cron: '0 0 * * *'
+    # 每小时检查一次；只有到了 renew-state 分支里记录的时间才真正续期
+    # 续期成功后，下次执行定在成功当天（北京时间）后第 4 天的随机时刻
+    - cron: '23 * * * *'
   workflow_dispatch: # 允许手动触发
+    inputs:
+      force:
+        description: '忽略计划时间，立即执行'
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
+concurrency:
+  group: katabump-renew
+  cancel-in-progress: false
+
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+    - name: Check schedule
+      id: check
+      env:
+        FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+      run: |
+        if [ "$FORCE" = "true" ]; then echo "手动强制执行"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+        NEXT=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/renew-state/next_run_at?t=$(date +%s)" 2>/dev/null | tr -dc '0-9')
+        NOW=$(date +%s)
+        if [ -z "$NEXT" ]; then echo "没有计划记录，立即执行"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+        echo "计划时间: $(date -u -d @$NEXT '+%F %T') UTC / 北京时间 $(TZ=Asia/Shanghai date -d @$NEXT '+%F %T')"
+        WAIT=$((NEXT - NOW))
+        if [ "$WAIT" -gt 3600 ]; then echo "还没到时间，跳过"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+        if [ "$WAIT" -gt 0 ]; then echo "等待 ${WAIT} 秒到计划时刻"; sleep "$WAIT"; fi
+        echo "run=true" >> "$GITHUB_OUTPUT"
+
   renew:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     
     steps:
@@ -35,6 +67,7 @@ jobs:
         google-chrome --version
       
     - name: Run Renew Script
+      id: renew
       env:
         # 将 USERS_JSON 配置在 GitHub Repository Secrets 中
         # 格式: [{"username": "xxx", "password": "xxx"}, ...]
@@ -54,3 +87,15 @@ jobs:
         name: screenshots
         path: screenshots/
         retention-days: 7
+
+    - name: Schedule Next Run
+      if: always()
+      run: |
+        node schedule_next.js state_out
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        cd state_out
+        git init -q -b renew-state
+        git add next_run_at README.md
+        git commit -qm "schedule: next run $(cat next_run_at)"
+        git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" renew-state
