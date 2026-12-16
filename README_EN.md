@@ -12,6 +12,7 @@ It supports both **Windows Local Execution** and **GitHub Actions Cloud Executio
 - **Auto-Retry**: Built-in strict verification retry mechanism. It automatically restarts the verification flow if the CAPTCHA check fails.
 - **Multi-User**: Supports batch renewal for multiple accounts.
 - **Cloud/Local**: Can run on your local machine or automatically on part of a daily schedule using GitHub Actions.
+- **Human-like actions**: Follows a "log in → browse → click" flow: types credentials character by character, moves the mouse with random pauses before clicks, and scrolls/hovers on the dashboard and server page before clicking.
 
 ---
 

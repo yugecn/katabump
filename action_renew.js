@@ -26,6 +26,61 @@ function writeRunResult(failures) {
     } catch (e) { console.log('写入 renew_result.json 失败:', e.message); }
 }
 
+// ---- 模拟人类操作：随机停顿、鼠标移动、逐字输入、浏览滚动 ----
+const rnd = (min, max) => min + Math.random() * (max - min);
+async function humanPause(page, min = 400, max = 1200) {
+    await page.waitForTimeout(Math.round(rnd(min, max)));
+}
+async function humanMoveTo(page, locator) {
+    try {
+        await locator.scrollIntoViewIfNeeded({ timeout: 3000 });
+        const box = await locator.boundingBox();
+        if (!box) return null;
+        const x = box.x + box.width * rnd(0.3, 0.7);
+        const y = box.y + box.height * rnd(0.3, 0.7);
+        await page.mouse.move(x, y, { steps: Math.round(rnd(12, 30)) });
+        return { x, y };
+    } catch (e) { return null; }
+}
+async function humanClick(page, locator) {
+    const pt = await humanMoveTo(page, locator);
+    await humanPause(page, 150, 500);
+    if (pt) {
+        await page.mouse.down();
+        await page.waitForTimeout(Math.round(rnd(60, 160)));
+        await page.mouse.up();
+    } else {
+        await locator.click({ delay: Math.round(rnd(60, 160)) });
+    }
+}
+async function humanType(page, locator, text) {
+    await humanClick(page, locator);
+    await locator.fill('');
+    await locator.pressSequentially(text, { delay: Math.round(rnd(70, 170)) });
+    await humanPause(page, 300, 900);
+}
+async function humanBrowse(page, label = '') {
+    const rounds = Math.round(rnd(2, 5));
+    console.log(`   >> 模拟浏览${label ? ' ' + label : ''} (${rounds} 次)...`);
+    try {
+        const vp = page.viewportSize() || { width: 1280, height: 720 };
+        for (let r = 0; r < rounds; r++) {
+            await page.mouse.move(rnd(100, vp.width - 100), rnd(100, vp.height - 100), { steps: Math.round(rnd(10, 25)) });
+            await page.mouse.wheel(0, Math.round(rnd(-150, 450)));
+            await humanPause(page, 700, 2200);
+        }
+        // 偶尔悬停在某个链接上
+        const links = page.locator('a:visible');
+        const n = await links.count();
+        if (n > 0) {
+            await humanMoveTo(page, links.nth(Math.floor(Math.random() * n)));
+            await humanPause(page, 500, 1500);
+        }
+        await page.mouse.wheel(0, -2000);
+        await humanPause(page, 500, 1200);
+    } catch (e) { console.log('   >> 浏览模拟出错（忽略）:', e.message); }
+}
+
 async function sendTelegramMessage(message, imagePath = null) {
     if (!TG_BOT_TOKEN || !TG_CHAT_ID) return;
 
@@ -396,10 +451,10 @@ async function attemptTurnstileCdp(page) {
             try {
                 const emailInput = page.getByRole('textbox', { name: 'Email' });
                 await emailInput.waitFor({ state: 'visible', timeout: 5000 });
-                await emailInput.fill(user.username);
+                await humanPause(page, 800, 2000);
+                await humanType(page, emailInput, user.username);
                 const pwdInput = page.getByRole('textbox', { name: 'Password' });
-                await pwdInput.fill(user.password);
-                await page.waitForTimeout(500);
+                await humanType(page, pwdInput, user.password);
 
                 // --- Cloudflare Turnstile Bypass for Login ---
                 console.log('   >> 正在登录前检查 Turnstile (使用 CDP 绕过)...');
@@ -436,7 +491,7 @@ async function attemptTurnstileCdp(page) {
                 }
                 // --------------------------------------------
 
-                await page.getByRole('button', { name: 'Login', exact: true }).click();
+                await humanClick(page, page.getByRole('button', { name: 'Login', exact: true }));
 
                 // User Request: Check for incorrect password
                 try {
@@ -460,8 +515,10 @@ async function attemptTurnstileCdp(page) {
             console.log('正在寻找 "See" 链接...');
             try {
                 await page.getByRole('link', { name: 'See' }).first().waitFor({ timeout: 15000 });
-                await page.waitForTimeout(1000);
-                await page.getByRole('link', { name: 'See' }).first().click();
+                await humanBrowse(page, '控制台');
+                await humanClick(page, page.getByRole('link', { name: 'See' }).first());
+                await page.waitForLoadState('domcontentloaded').catch(() => { });
+                await humanBrowse(page, '服务器页面');
             } catch (e) {
                 console.log('未找到 "See" 按钮 (可能登录未成功或没有服务器)。');
                 failures.push(`用户 ${i + 1}: 登录后未找到服务器 (See)`);
@@ -493,7 +550,7 @@ async function attemptTurnstileCdp(page) {
                 } catch (e) { }
 
                 if (await renewBtn.isVisible()) {
-                    await renewBtn.click();
+                    await humanClick(page, renewBtn);
                     console.log('Renew 按钮已点击。等待模态框...');
 
                     const modal = page.locator('#renew-modal');
