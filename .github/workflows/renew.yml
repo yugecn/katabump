@@ -24,10 +24,15 @@ jobs:
         
     - name: Install Dependencies
       run: |
+        # 适配新系统：Ubuntu 26.04 镜像自带的微软源会返回 403，先移除再更新
+        sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ | xargs -r sudo rm -f
         sudo apt-get update
         sudo apt-get install -y xvfb
         npm install
-        npx playwright install-deps chrome
+        # 镜像自带 Google Chrome；依赖装不全时只警告，不中断续期
+        npx playwright install-deps chrome || echo "::warning::playwright install-deps 未完全成功，继续使用镜像自带依赖"
+        if ! command -v google-chrome >/dev/null; then npx playwright install chrome; fi
+        google-chrome --version
       
     - name: Run Renew Script
       env:
