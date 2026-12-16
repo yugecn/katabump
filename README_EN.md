@@ -45,6 +45,8 @@ This is the easiest way to set it up once and have it run automatically every da
 5.  Save it. Then, go to the **Actions** tab and enable the workflow. It is scheduled to run automatically at **08:00 Beijing Time (00:00 UTC)**.
 6.  You can also manually click "Run workflow" to test it immediately.
 
+> **Runner note**: The workflow uses `ubuntu-latest`, which is now Ubuntu 26.04. Its preinstalled Microsoft apt source returns 403 and breaks `apt-get update`, so the `Install Dependencies` step removes that source first. If `playwright install-deps` cannot install everything, it only prints a warning and the run continues. The script uses the image's bundled Google Chrome and installs Chrome only when it is missing.
+
 ---
 
 ## 💻 Windows Local Execution Guide

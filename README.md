@@ -51,6 +51,8 @@
 5. 保存后，进入 **Actions** 页面，启用 Workflow。它会在**每天北京时间 08:00 (UTC 00:00)** 自动运行。
 6. 你也可以手动点击 "Run workflow" 立即测试。
 
+> **运行环境说明**：Workflow 使用 `ubuntu-latest`，目前 GitHub 已切换到 Ubuntu 26.04。该镜像自带的微软 apt 源会返回 403，导致 `apt-get update` 失败，因此 `Install Dependencies` 步骤会先移除这个源再安装依赖。`playwright install-deps` 如果没有全部装上，只会提示警告，不会中断任务。脚本使用镜像自带的 Google Chrome，镜像里没有 Chrome 时才会自动安装。
+
 ---
 
 ## 💻 Windows 本地运行指南
