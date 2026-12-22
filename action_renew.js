@@ -129,7 +129,8 @@ let PROXY_CONFIG = null;
 
 if (HTTP_PROXY) {
     try {
-        const proxyUrl = new URL(HTTP_PROXY);
+        // 住宅 SOCKS5 链接（socks5:// / socks5h://）同端口也接受 HTTP 代理，统一按 http:// 使用，以便带用户名密码
+        const proxyUrl = new URL(HTTP_PROXY.trim().replace(/^socks5h?:\/\//i, 'http://'));
         PROXY_CONFIG = {
             server: `${proxyUrl.protocol}//${proxyUrl.hostname}:${proxyUrl.port}`,
             username: proxyUrl.username ? decodeURIComponent(proxyUrl.username) : undefined,
