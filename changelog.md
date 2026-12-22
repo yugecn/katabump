@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 - `HTTP_PROXY` 也接受 `socks5://` / `socks5h://` 链接，自动按同端口的 HTTP 代理使用（带用户名密码），用于走住宅 IP 通过登录页 Turnstile。
+- 工作流在本机用 pproxy 起免认证转发（127.0.0.1:18080）再交给 Chrome，避免 Chrome 代理认证报 `ERR_INVALID_AUTH_CREDENTIALS`；日志会打印住宅出口 IP。
 
 ## 2026-12-16（3）
 - 模拟人类操作：登录时逐字输入，点击前鼠标平滑移动并随机停顿；进入控制台、服务器页面后先随机滚动和悬停，再点击 See / Renew。Turnstile 验证的点击方式不变。

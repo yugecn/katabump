@@ -78,7 +78,17 @@ jobs:
         TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
         TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
       # 使用 xvfb-run 模拟有头环境运行
-      run: xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24" node action_renew.js
+      run: |
+        # 带认证的代理：Chrome 经 CDP 无法可靠做代理认证，先在本机起一个免认证转发（pproxy），Chrome 只连 127.0.0.1
+        if [ -n "$HTTP_PROXY" ]; then
+          pip install -q pproxy
+          REMOTE=$(python3 proxy_remote.py)
+          nohup pproxy -l http://127.0.0.1:18080 -r "$REMOTE" >/tmp/pproxy.log 2>&1 &
+          sleep 3
+          echo "住宅出口 IP: $(curl -s --max-time 20 -x http://127.0.0.1:18080 https://api.ipify.org || echo 获取失败)"
+          export HTTP_PROXY=http://127.0.0.1:18080
+        fi
+        xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24" node action_renew.js
 
     - name: Upload Screenshots
       if: always()
